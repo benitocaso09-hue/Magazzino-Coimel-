@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione Magazzino Sincronizzato Cloud</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-100 font-sans p-6">
+
+    <div id="container-notifiche" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full"></div>
+
+    <div id="config-cloud-box" class="max-w-md mx-auto mb-6 bg-amber-50 border border-amber-300 p-4 rounded-md hidden">
+        <h3 class="text-sm font-bold text-amber-800 mb-2">☁️ Configurazione Sincronizzazione Cloud</h3>
+        <p class="text-xs text-amber-700 mb-3">Inserisci i dati del tuo progetto Supabase per attivare la sincronizzazione tra PC, Telefono e Tablet.</p>
+        <div class="space-y-2 text-xs">
+            <input type="text" id="cloud-url" class="w-full p-2 border rounded bg-white" placeholder="Supabase Project URL">
+            <input type="password" id="cloud-anon-key" class="w-full p-2 border rounded bg-white" placeholder="Supabase Anon Key">
+            <button onclick="salvaConfigurazioneCloud()" class="w-full bg-amber-600 text-white p-2 rounded hover:bg-amber-700 font-medium">Attiva Sincronizzazione</button>
+        </div>
+    </div>
+
+    <div id="sezione-login" class="max-w-md mx-auto mt-20 bg-white p-8 rounded-lg shadow-md">
+        
+        <div id="box-login">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">🔑 Accesso Magazzino</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Email</label>
+                    <input type="email" id="login-email" class="w-full p-2 border rounded-md bg-gray-50" placeholder="esempio@email.com">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Password</label>
+                    <input type="password" id="login-password" class="w-full p-2 border rounded-md bg-gray-50" placeholder="••••••••">
+                </div>
+                <div id="errore-login" class="text-red-500 text-sm hidden">❌ Email o Password errati!</div>
+                <button onclick="eseguiLogin()" class="w-full bg-blue-600 text-white p-2 rounded-md hover:bg-blue-700 font-medium transition">Accedi</button>
+                
+                <p class="text-sm text-center text-gray-500 mt-4">
+                    Non hai un account? <a href="#" onclick="mostraFormRegistrazione(true)" class="text-blue-600 hover:underline font-medium">Crea un account</a>
+                </p>
+            </div>
+        </div>
+
+        <div id="box-registrazione" class="hidden">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">📝 Crea Nuovo Account</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Nome o Username</label>
+                    <input type="text" id="reg-nome" class="w-full p-2 border rounded-md bg-gray-50" placeholder="Es. Benito">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Email</label>
+                    <input type="email" id="reg-email" class="w-full p-2 border rounded-md bg-gray-50" placeholder="esempio@email.com">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Password</label>
+                    <input type="password" id="reg-password" class="w-full p-2 border rounded-md bg-gray-50" placeholder="Scegli una password">
+                </div>
+                <div id="errore-registrazione" class="text-red-500 text-sm hidden">❌ Compila tutti i campi o email già registrata!</div>
+                <div id="successo-registrazione" class="text-green-500 text-sm hidden">✅ Account creato con successo! Reindirizzamento...</div>
+                <button onclick="eseguiRegistrazione()" class="w-full bg-green-600 text-white p-2 rounded-md hover:bg-green-700 font-medium transition">Registrati</button>
+                
+                <p class="text-sm text-center text-gray-500 mt-4">
+                    Hai già un account? <a href="#" onclick="mostraFormRegistrazione(false)" class="text-blue-600 hover:underline font-medium">Accedi qui</a>
+                </p>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="app-magazzino" class="max-w-7xl mx-auto hidden">
+        <header class="mb-6 flex justify-between items-center bg-white p-4 rounded-lg shadow-sm">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">📦 Inventario Magazzino Elettrico & Fibra Ottica</h1>
+                <p class="text-sm text-gray-500">Utente connesso: <span id="nome-utente" class="font-semibold text-gray-700"></span> | <span id="status-cloud" class="text-green-600 font-bold">☁️ Cloud Attivo</span></p>
+            </div>
+            <div class="flex items-center gap-4">
+                <button onclick="forzaSincronizzazione()" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-800 px-3 py-2 rounded transition border border-blue-300">🔄 Sincronizza Ora</button>
+                <button onclick="rimuoviConfigurazioneCloud()" class="text-xs bg-red-100 hover:bg-red-200 text-red-800 px-3 py-2 rounded transition border border-red-300">Disattiva Cloud</button>
+                <button onclick="eseguiLogout()" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-300 transition font-medium text-sm">🚪 Disconnetti</button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-blue-500">
+                <h2 class="text-lg font-bold mb-3 text-blue-700 flex items-center gap-2">⚡ Cavi Unipolari (Pz)</h2>
+                <div id="container-cavi" class="space-y-3"></div>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-green-500">
+                <h2 class="text-lg font-bold mb-3 text-green-700 flex items-center gap-2">🌀 Bobine e Matasse</h2>
+                <div class="space-y-4">
+                    <div>
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Bobine Elettriche</h3>
+                        <div id="container-bobine" class="space-y-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Fibra Ottica (Dorsali)</h3>
+                        <div id="container-fibra" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-amber-500">
+                <h2 class="text-lg font-bold mb-3 text-amber-700 flex items-center gap-2">🔌 Componenti Impianti (Pz)</h2>
+                <div id="container-componenti" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-teal-500">
+                <h2 class="text-lg font-bold mb-3 text-teal-700 flex items-center gap-2">🛠️ Strumentazione & Utensili (Pz)</h2>
+                <div id="container-strumenti" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-red-500">
+                <h2 class="text-lg font-bold mb-3 text-red-700 flex items-center gap-2">🦺 Sicurezza & Logistica (Pz)</h2>
+                <div id="container-sicurezza" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-cyan-500">
+                <h2 class="text-lg font-bold mb-3 text-cyan-700 flex items-center gap-2">🧰 FO: Borsa del Tecnico (Pz)</h2>
+                <div id="container-fo-borsa" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-emerald-500">
+                <h2 class="text-lg font-bold mb-3 text-emerald-700 flex items-center gap-2">🧪 FO: Consumabili & Minuteria (Pz)</h2>
+                <div id="container-fo-consumabili" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-orange-500">
+                <h2 class="text-lg font-bold mb-3 text-orange-700 flex items-center gap-2">🚜 FO: Attrezzature Posa / Cantiere (Pz)</h2>
+                <div id="container-fo-pesanti" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-purple-500">
+                <h2 class="text-lg font-bold mb-3 text-purple-700 flex items-center gap-2">📦 Materiale Personalizzato (Pz)</h2>
+                <div id="container-personalizzato" class="space-y-2 text-gray-500 text-sm italic">
+                    Nessun materiale personalizzato aggiunto.
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-purple-50 border border-purple-200 p-5 rounded-lg shadow-md mb-6">
+            <h2 class="text-lg font-bold mb-3 text-purple-800 flex items-center gap-2">➕ Aggiungi Nuovo Articolo Personalizzato</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div>
+                    <label class="block text-sm font-medium text-purple-700 mb-1">Nome Nuovo Articolo</label>
+                    <input type="text" id="nuovo-articolo-nome" class="w-full p-2 border border-purple-300 rounded-md bg-white text-gray-800" placeholder="Es. Giuntatrice di scorta">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-purple-700 mb-1">Categoria di Destinazione</label>
+                    <select id="nuovo-articolo-cat" class="w-full p-2 border border-purple-300 rounded-md bg-white text-gray-800">
+                        <option value="componenti_impianti">🔌 Componenti Impianti</option>
+                        <option value="strumenti_utensili">🛠️ Strumentazione e Utensili</option>
+                        <option value="sicurezza_logistica">🦺 Sicurezza e Logistica</option>
+                        <option value="fo_borsa_tecnico">🧰 FO: Borsa Tecnico</option>
+                        <option value="fo_consumabili_minuteria">🧪 FO: Consumabili</option>
+                        <option value="fo_attrezzature_pesanti">🚜 FO: Attrezzature Posa</option>
+                        <option value="altro_personalizzato">📦 Materiale Personalizzato</option>
+                    </select>
+                </div>
+                <button onclick="aggiungiArticoloCustom()" class="bg-purple-600 text-white px-4 py-2 rounded-md hover:bg-purple-700 font-medium transition select-none">Aggiungi all'Inventario</button>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-lg shadow-md mb-6">
+            <h2 class="text-lg font-bold mb-4 text-gray-700 flex items-center gap-2">🔄 Registra Movimento</h2>
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Categoria</label>
+                    <select id="select-categoria" class="w-full p-2 border rounded-md bg-gray-50 text-gray-800" onchange="gestisciCambioCategoria()">
+                        <option value="cavi">Cavi Unipolari</option>
+                        <option value="bobine">Bobine</option>
+                        <option value="fibra">Fibra Ottica (Dorsali)</option>
+                        <option value="componenti_impianti">Componenti Impianti</option>
+                        <option value="strumenti_utensili">Strumentazione e Utensili</option>
+                        <option value="sicurezza_logistica">Sicurezza e Logistica</option>
+                        <option value="fo_borsa_tecnico">FO: Borsa del Tecnico</option>
+                        <option value="fo_consumabili_minuteria">FO: Consumabili & Minuteria</option>
+                        <option value="fo_attrezzature_pesanti">FO: Attrezzature Posa / Cantiere</option>
+                        <option value="altro_personalizzato">Materiale Personalizzato</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Articolo / Voce</label>
+                    <select id="select-articolo" class="w-full p-2 border rounded-md bg-gray-50 text-gray-800"></select>
+                </div>
+                <div id="colore-wrapper">
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Colore</label>
+                    <select id="select-colore" class="w-full p-2 border rounded-md bg-gray-50 text-gray-800">
+                        <option value="blu">Blu</option>
+                        <option value="nero">Nero</option>
+                        <option value="marrone">Marrone</option>
+                        <option value="giallo_verde">Giallo/Verde</option>
+                    </select>
+                </div>
+                <div>
+                    <label id="label-quantita" class="block text-sm font-medium text-gray-600 mb-1">Quantità</label>
+                    <input type="number" id="input-quantita" class="w-full p-2 border rounded-md bg-gray-50 text-gray-800" placeholder="Es. 10">
+                </div>
+                <div id="pezzi-bobina-wrapper" class="hidden">
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Cambio Matasse (N° pezzi)</label>
+                    <input type="number" id="input-pezzi-bobina" class="w-full p-2 border rounded-md bg-gray-50 text-gray-800" placeholder="Es. 1">
+                </div>
+            </div>
+            <div class="mt-4 flex gap-4">
+                <button onclick="eseguiMovimento(true)" class="bg-green-600 text-white px-5 py-2 rounded-md hover:bg-green-700 transition font-medium select-none">📥 Carica Materiale</button>
+                <button onclick="eseguiMovimento(false)" class="bg-red-600 text-white px-5 py-2 rounded-md hover:bg-red-700 transition font-medium select-none">📤 Preleva Materiale</button>
+            </div>
+        </div>
+
+        <div class="bg-gray-900 text-green-400 p-4 rounded-lg shadow-inner font-mono text-sm h-42 overflow-y-auto">
+            <p class="text-gray-500">// Registro attività cloud permanente</p>
+            <div id="log-terminale"></div>
+        </div>
+    </div>
+
+    <script>
+        let supabaseClient = null;
+
+        const DATI_INIZIALI = {
+            "cavi_unipolari": {
+                "1.5mm²": { blu: 0, nero: 0, marrone: 0, giallo_verde: 0 },
+                "2.5mm²": { blu: 0, nero: 0, marrone: 0, giallo_verde: 0 },
+                "4.0mm²": { blu: 0, nero: 0, marrone: 0, giallo_verde: 0 },
+                "6.0mm²": { blu: 0, nero: 0, marrone: 0, giallo_verde: 0 },
+            },
+            "bobine": { 
+                "3G1.5": { metri_totali: 0, pezzi: 0 },
+                "3G2.5": { metri_totali: 0, pezzi: 0 }, 
+                "3G4":   { metri_totali: 0, pezzi: 0 }
+            },
+            "fibra_ottica": { 
+                "monomodale": { metri_totali: 0, pezzi: 0 }, 
+                "multimodale": { metri_totali: 0, pezzi: 0 } 
+            },
+            "componenti_impianti": {
+                "Cavi Multipolari": 0, "Cavi Dati e Coassiali": 0, "Interruttori Magnetotermici": 0,
+                "Differenziali (Salvavita)": 0, "Centralini Incasso/Parete": 0, "Prese": 0,
+                "Interruttori/Deviatori/Invertitori": 0, "Placche Decorative": 0, "Tubi Corrugati": 0,
+                "Canaline Rigide": 0, "Scatole di Derivazione": 0, "Morsetti e Fascette": 0,
+                "Tasselli": 0, "Lampade LED": 0, "Plafoniere e Faretti": 0, "Sistemi di Emergenza": 0
+            },
+            "strumenti_utensili": {
+                "Multimetri": 0, "Tester Tensione (Cercafase)": 0, "Pinze Amperometriche": 0,
+                "Cacciaviti Isolati 1000V": 0, "Pinze e Tronchesi Isolate": 0, "Forbici da Elettricista": 0,
+                "Pinze Crimpatrici": 0, "Spelafili": 0, "Capicorda": 0, "Sonde Passacavo": 0
+            },
+            "sicurezza_logistica": {
+                "Guanti Isolanti": 0, "Occhiali Protettivi": 0, "Elmetti di Protezione": 0,
+                "Scarpe Antinfortunistica": 0, "Transpallet": 0, "Scale Isolate": 0,
+                "Trabattelli": 0, "Cartellonistica di Sicurezza": 0, "Nastro Delimitatore / Adesivi Pericolo": 0
+            },
+            "fo_borsa_tecnico": {
+                "Giuntatrice a Fusione + Taglierina": 0, "OTDR di Linea": 0, "Power Meter Ottico": 0,
+                "Penna Laser VFL": 0, "Stripper per Guaine FO": 0, "Pinze per Coating": 0,
+                "Forbici in Kevlar": 0, "Alcol Isopropilico Puro": 0, "Salviettine Kimwipes": 0,
+                "Stick Pulizia Bussole/Connettori": 0
+            },
+            "fo_consumabili_minuteria": {
+                "Coprigiunti Termorestringenti": 0, "Connettori SC/APC": 0, "Connettori LC/UPC": 0,
+                "Pigtail Ottici": 0, "Bretelle Ottiche (Varie Misure)": 0, "Scatole CSOE": 0,
+                "Armadietti Stradali (PFS)": 0, "PTE (Punto Terminazione Edificio)": 0,
+                "Borchie Ottiche da Interno": 0, "Cavi Monofibra / Multifibra (Matasse)": 0,
+                "Fascette Stringicavo FO": 0, "Guaine Termorestringenti Grandi": 0,
+                "Tubi Corrugati Dedicati": 0, "Nastro Isolante": 0
+            },
+            "fo_attrezzature_pesanti": {
+                "Macchina Soffiacavo": 0, "Verricelli per Infilaggio": 0, "Transenne da Cantiere": 0,
+                "Cartellonistica Stradale/Sicurezza": 0, "Coni Stradali": 0, "Rilevatori Servizi Interrati": 0,
+                "Scala Telescopica": 0, "Caschi Protettivi Specialistici": 0, "Guanti e Occhiali Anti-Schegge Vetro": 0
+            },
+            "altro_personalizzato": {}
+        };
+
+        class InventarioMagazzino {
+            constructor() {
+                this.magazzino = DATI_INIZIALI;
+                this.caricaDaLocale();
+            }
+
+            caricaDaLocale() {
+                let datiSalvati = localStorage.getItem('magazzino_elettrico_v3');
+                if (datiSalvati) {
+                    try { this.magazzino = JSON.parse(datiSalvati); } catch(e) { this.magazzino = DATI_INIZIALI; }
+                }
+            }
+
+            salvaNelDatabase() {
+                localStorage.setItem('magazzino_elettrico_v3', JSON.stringify(this.magazzino));
+                this.inviaAlCloud();
+            }
+
+            async inviaAlCloud() {
+                if (!supabaseClient) return;
+                try {
+                    await supabaseClient.from('magazzino_shared').upsert({ id: 1, dati: this.magazzino });
+                    scriviLog("☁️ Sincronizzazione Cloud completata con successo.");
+                } catch (e) {
+                    scriviLog("❌ Sincronizzazione Cloud fallita. Controlla la connessione.", true);
+                }
+            }
+
+            async caricaDalCloud() {
+                if (!supabaseClient) return;
+                try {
+                    const { data, error } = await supabaseClient.from('magazzino_shared').select('dati').eq('id', 1).single();
+                    if (data && data.dati) {
+                        this.magazzino = data.dati;
+                        localStorage.setItem('magazzino_elettrico_v3', JSON.stringify(this.magazzino));
+                        renderizzaInterfaccia();
+                        gestisciCambioCategoria();
+                        scriviLog("☁️ Dati aggiornati scaricati dal Cloud.");
+                    }
+                } catch(e) {
+                    scriviLog("❌ Impossibile scaricare dati dal Cloud.", true);
+                }
+            }
+
+            aggiornaCavoUnipolare(dimensione, colore, quantita) {
+                const attuale = this.magazzino["cavi_unipolari"][dimensione][colore];
+                if (attuale + quantita < 0) return false;
+                this.magazzino["cavi_unipolari"][dimensione][colore] += quantita;
+                this.salvaNelDatabase();
+                return true;
+            }
+
+            aggiornaBobinaStruttura(cat, articolo, metri, pezzi) {
+                if (this.magazzino[cat][articolo].metri_totali + metri < 0 || this.magazzino[cat][articolo].pezzi + pezzi < 0) return false;
+                this.magazzino[cat][articolo].metri_totali += metri;
+                this.magazzino[cat][articolo].pezzi += pezzi;
+                this.salvaNelDatabase();
+                return true;
+            }
+
+            aggiornaArticoloGenerico(cat, articolo, quantita) {
+                const attuale = this.magazzino[cat][articolo] || 0;
+                if (attuale + quantita < 0) return false;
+                this.magazzino[cat][articolo] = attuale + quantita;
+                this.salvaNelDatabase();
+                return true;
+            }
+
+            aggiungiVoceCustom(cat, nomeArticolo) {
+                if (this.magazzino[cat][nomeArticolo] !== undefined) return false;
+                this.magazzino[cat][nomeArticolo] = 0;
+                this.salvaNelDatabase();
+                return true;
+            }
+        }
+
+        const inventario = new InventarioMagazzino();
+
+        // INIZIALIZZA SUPABASE
+        function inizializzaSupabase() {
+            const url = localStorage.getItem('supabase_url');
+            const key = localStorage.getItem('supabase_key');
+            if (url && key) {
+                supabaseClient = supabase.createClient(url, key);
+                document.getElementById('status-cloud').innerText = "☁️ Cloud Sincronizzato";
+                document.getElementById('config-cloud-box').classList.add('hidden');
+                inventario.caricaDalCloud();
+                
+                // Ascolta aggiornamenti in tempo reale ogni 10 secondi
+                setInterval(() => { inventario.caricaDalCloud(); }, 10000);
+            } else {
+                document.getElementById('status-cloud').innerText = "⚠️ Cloud Non Configurato";
+                document.getElementById('config-cloud-box').classList.remove('hidden');
+            }
+        }
+
+        function salvaConfigurazioneCloud() {
+            const url = document.getElementById('cloud-url').value.trim();
+            const key = document.getElementById('cloud-anon-key').value.trim();
+            if(url && key) {
+                localStorage.setItem('supabase_url', url);
+                localStorage.setItem('supabase_key', key);
+                location.reload();
+            }
+        }
+
+        function rimuoviConfigurazioneCloud() {
+            localStorage.removeItem('supabase_url');
+            localStorage.removeItem('supabase_key');
+            location.reload();
+        }
+
+        function forzaSincronizzazione() {
+            inventario.caricaDalCloud();
+        }
+
+        // SISTEMA DI AUTENTICAZIONE CLOUD (UTENTI CONDIVISI)
+        async function eseguiRegistrazione() {
+            const nome = document.getElementById('reg-nome').value.trim();
+            const email = document.getElementById('reg-email').value.trim().toLowerCase();
+            const password = document.getElementById('reg-password').value;
+            
+            if(!nome || !email || !password) return;
+
+            if (supabaseClient) {
+                // Salva utente su Supabase per condividerlo tra dispositivi
+                const { data } = await supabaseClient.from('utenti_shared').select('*').eq('email', email);
+                if(data && data.length > 0) {
+                    alert("Email già registrata nel cloud!");
+                    return;
+                }
+                await supabaseClient.from('utenti_shared').insert([{ nome, email, password }]);
+            } else {
+                // Fallback locale
+                let utenti = JSON.parse(localStorage.getItem('utenti_magazzino')) || [];
+                utents.push({ nome, email, password });
+                localStorage.setItem('utenti_magazzino', JSON.stringify(utenti));
+            }
+
+            document.getElementById('successo-registrazione').classList.remove('hidden');
+            setTimeout(() => { mostraFormRegistrazione(false); }, 1500);
+        }
+
+        async function eseguiLogin() {
+            const emailIn = document.getElementById('login-email').value.trim().toLowerCase();
+            const passIn = document.getElementById('login-password').value;
+            let utenteValido = null;
+
+            if (supabaseClient) {
+                const { data } = await supabaseClient.from('utenti_shared').select('*').eq('email', emailIn).eq('password', passIn).single();
+                if(data) utenteValido = data;
+            } else {
+                let utenti = JSON.parse(localStorage.getItem('utenti_magazzino')) || [];
+                utenteValido = utenti.find(u => u.email === emailIn && u.password === passIn);
+            }
+
+            if (utenteValido) {
+                sessionStorage.setItem('utente_sessione', utenteValido.nome);
+                controllaSessione();
+            } else {
+                document.getElementById('errore-login').classList.remove('hidden');
+            }
+        }
+
+        function controllaSessione() {
+            const utenteLoggato = sessionStorage.getItem('utente_sessione');
+            if (utenteLoggato) {
+                document.getElementById('sezione-login').classList.add('hidden');
+                document.getElementById('app-magazzino').classList.remove('hidden');
+                document.getElementById('nome-utente').innerText = utenteLoggato;
+                renderizzaInterfaccia();
+                gestisciCambioCategoria();
+            } else {
+                document.getElementById('sezione-login').classList.remove('hidden');
+                document.getElementById('app-magazzino').classList.add('hidden');
+            }
+        }
+
+        function mostraFormRegistrazione(mostra) {
+            document.getElementById('box-login').style.display = mostra ? 'none' : 'block';
+            document.getElementById('box-registrazione').classList.toggle('hidden', !mostra);
+        }
+
+        function eseguiLogout() {
+            sessionStorage.removeItem('utente_sessione');
+            controllaSessione();
+        }
+
+        // --- SEZIONE LOGICA DI RENDER INTERFACCIA (Invariata rispetto a prima) ---
+        function renderizzaInterfaccia() {
+            const cCavi = document.getElementById('container-cavi'); cCavi.innerHTML = '';
+            for (const [dim, colori] of Object.entries(inventario.magazzino.cavi_unipolari)) {
+                let h = `<div class="font-medium text-xs text-gray-700">${dim}</div><div class="grid grid-cols-2 gap-1.5 text-xs mb-2">`;
+                for (const [col, q] of Object.entries(colori)) {
+                    h += `<div class="bg-gray-50 p-1 rounded border flex justify-between">
+                        <span class="capitalize text-gray-500">${col.replace('_','/')}</span>
+                        <span class="text-gray-800 font-bold">${q}</span>
+                    </div>`;
+                }
+                cCavi.innerHTML += h + `</div>`;
+            }
+
+            const cBobine = document.getElementById('container-bobine'); cBobine.innerHTML = '';
+            for (const [mod, d] of Object.entries(inventario.magazzino.bobine)) {
+                cBobine.innerHTML += `<div class="bg-gray-50 p-1.5 rounded border text-xs flex justify-between items-center">
+                    <span class="font-semibold text-gray-700">${mod}</span>
+                    <span class="text-gray-600">${d.metri_totali}m / <b class="text-green-700">${d.pezzi} Pz</b></span>
+                </div>`;
+            }
+
+            const cFibra = document.getElementById('container-fibra'); cFibra.innerHTML = '';
+            for (const [t, d] of Object.entries(inventario.magazzino.fibra_ottica)) {
+                cFibra.innerHTML += `<div class="bg-gray-50 p-1.5 rounded border text-xs flex justify-between items-center">
+                    <span class="font-semibold text-gray-700 capitalize">${t}</span>
+                    <span class="text-gray-600">${d.metri_totali}m / <b class="text-purple-700">${d.pezzi} Pz</b></span>
+                </div>`;
+            }
+
+            function renderOggettoSemplice(containerId, objetoDati) {
+                const el = document.getElementById(containerId); if (!el) return; el.innerHTML = '';
+                Object.keys(objetoDati).forEach(k => {
+                    el.innerHTML += `<div class="bg-gray-50 p-1.5 rounded border text-xs flex justify-between items-center">
+                        <span class="text-gray-700">${k}</span>
+                        <span class="font-bold bg-white px-2 py-0.5 rounded shadow-sm border text-gray-900">${objetoDati[k]}</span>
+                    </div>`;
+                });
+            }
+
+            renderOggettoSemplice('container-componenti', inventario.magazzino.componenti_impianti);
+            renderOggettoSemplice('container-strumenti', inventario.magazzino.strumenti_utensili);
+            renderOggettoSemplice('container-sicurezza', inventario.magazzino.sicurezza_logistica);
+            renderOggettoSemplice('container-fo-borsa', inventario.magazzino.fo_borsa_tecnico);
+            renderOggettoSemplice('container-fo-consumabili', inventario.magazzino.fo_consumabili_minuteria);
+            renderOggettoSemplice('container-fo-pesanti', inventario.magazzino.fo_attrezzature_pesanti);
+            renderOggettoSemplice('container-personalizzato', inventario.magazzino.altro_personalizzato);
+        }
+
+        function gestisciCambioCategoria() {
+            const cat = document.getElementById('select-categoria').value;
+            const sArticolo = document.getElementById('select-articolo');
+            sArticolo.innerHTML = '';
+            if (cat === 'cavi') Object.keys(inventario.magazzino.cavi_unipolari).forEach(v => sArticolo.innerHTML += `<option value="${v}">${v}</option>`);
+            else if (cat === 'bobine') Object.keys(inventario.magazzino.bobine).forEach(v => sArticolo.innerHTML += `<option value="${v}">${v}</option>`);
+            else if (cat === 'fibra') Object.keys(inventario.magazzino.fibra_ottica).forEach(v => sArticolo.innerHTML += `<option value="${v}">${v.toUpperCase()}</option>`);
+            else Object.keys(inventario.magazzino[cat] || {}).forEach(v => sArticolo.innerHTML += `<option value="${v}">${v}</option>`);
+        }
+
+        function eseguiMovimento(isCarico) {
+            const cat = document.getElementById('select-categoria').value;
+            const articolo = document.getElementById('select-articolo').value;
+            let qta = parseInt(document.getElementById('input-quantita').value) || 0;
+            let pzBobina = parseInt(document.getElementById('input-pezzi-bobina').value) || 0;
+            const segno = isCarico ? 1 : -1;
+
+            let ok = false;
+            if (cat === 'cavi') ok = inventario.aggiornaCavoUnipolare(articolo, document.getElementById('select-colore').value, qta * segno);
+            else if (cat === 'bobine' || cat === 'fibra') ok = inventario.aggiornaBobinaStruttura(cat==='bobine'?'bobine':'fibra_ottica', articolo, qta * segno, pzBobina * segno);
+            else ok = inventario.aggiornaArticoloGenerico(cat, articolo, qta * segno);
+
+            if(ok) { renderizzaInterfaccia(); scriviLog("🔄 Magazzino modificato e inviato al Cloud."); }
+        }
+
+        function scriviLog(m, err=false) {
+            const p = document.createElement('p'); p.className = err ? "text-red-400":"text-green-400";
+            p.innerHTML = `<span>[${new Date().toLocaleTimeString()}]</span> ${m}`;
+            document.getElementById('log-terminale').appendChild(p);
+        }
+
+        function aggiungiArticoloCustom() {
+            const nome = document.getElementById('nuovo-articolo-nome').value.trim();
+            const cat = document.getElementById('nuovo-articolo-cat').value;
+            if(nome && inventario.aggiungiVoceCustom(cat, nome)) { renderizzaInterfaccia(); gestisciCambioCategoria(); }
+        }
+
+        window.onload = () => { inizializzaSupabase(); controllaSessione(); };
+    </script>
+</body>
+</html>

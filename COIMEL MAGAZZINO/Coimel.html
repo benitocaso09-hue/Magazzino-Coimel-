@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione Magazzino Cavi</title>
+    <!-- Tailwind CSS per una grafica moderna e pulita -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 font-sans p-6">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-gray-800">📦 Gestione Inventario Magazzino</h1>
+            <p class="text-gray-600">Pannello di controllo per cavi, bobine e fibra ottica</p>
+        </header>
+
+        <!-- Griglia Principale: Stato Magazzino -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            
+            <!-- Sezione Cavi Singoli -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4 text-blue-600 border-b pb-2">⚡ Cavi Singoli (Pz)</h2>
+                <div id="container-cavi" class="space-y-4"><!-- Generato da JS --></div>
+            </div>
+
+            <!-- Sezione Bobine -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4 text-green-600 border-b pb-2">🌀 Bobine (Metri)</h2>
+                <div id="container-bobine" class="space-y-2"><!-- Generato da JS --></div>
+            </div>
+
+            <!-- Sezione Fibra Ottica -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4 text-purple-600 border-b pb-2">🌐 Fibra Ottica (Metri)</h2>
+                <div id="container-fibra" class="space-y-2"><!-- Generato da JS --></div>
+            </div>
+        </div>
+
+        <!-- Sezione Operazioni (Movimenti di Magazzino) -->
+        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">🔄 Registra Movimento</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Categoria</label>
+                    <select id="select-categoria" class="w-full p-2 border rounded-md bg-gray-50" onchange="gestisciCambioCategoria()">
+                        <option value="cavi">Cavi Singoli</option>
+                        <option value="bobine">Bobine</option>
+                        <option value="fibra">Fibra Ottica</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Articolo / Misura</label>
+                    <select id="select-articolo" class="w-full p-2 border rounded-md bg-gray-50"><!-- Dinamico --></select>
+                </div>
+
+                <div id="colore-wrapper">
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Colore</label>
+                    <select id="select-colore" class="w-full p-2 border rounded-md bg-gray-50">
+                        <option value="blu">Blu</option>
+                        <option value="nero">Nero</option>
+                        <option value="marrone">Marrone</option>
+                        <option value="giallo_verde">Giallo/Verde</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Quantità (usa il - per prelevare)</label>
+                    <input type="number" id="input-quantita" class="w-full p-2 border rounded-md bg-gray-50" placeholder="Es. 10 o -5">
+                </div>
+            </div>
+
+            <div class="mt-4 flex gap-4">
+                <button onclick="eseguiMovimento(true)" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition font-medium">📥 Carica Materiale</button>
+                <button onclick="eseguiMovimento(false)" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition font-medium">📤 Preleva Materiale</button>
+            </div>
+        </div>
+
+        <!-- Terminale dei Messaggi di Log -->
+        <div class="bg-gray-900 text-green-400 p-4 rounded-lg shadow-inner font-mono text-sm h-40 overflow-y-auto">
+            <p class="text-gray-500">// Registro attività di magazzino</p>
+            <div id="log-terminale"></div>
+        </div>
+    </div>
+
+    <!-- LOGICA APPLICATIVA (IL TUO CODICE TRADOTTO + INTERFACCIA) -->
+    <script>
+        class CavoColori {
+            constructor(blu = 0, nero = 0, marrone = 0, giallo_verde = 0) {
+                this.blu = blu;
+                this.nero = nero;
+                this.marrone = marrone;
+                this.giallo_verde = giallo_verde;
+            }
+        }
+
+        class InventarioMagazzino {
+            constructor() {
+                this.magazzino = {
+                    "cavi_singoli": {
+                        "1.5mm": new CavoColori(),
+                        "2.5mm": new CavoColori(),
+                        "4.0mm": new CavoColori(),
+                        "6.0mm": new CavoColori(),
+                    },
+                    "bobine": { "3G1.5": 0, "3G2.5": 0, "3G4": 0 },
+                    "fibra_ottica": { "monomodale": 0, "multimodale": 0 }
+                };
+            }
+
+            aggiornaCavoSingolo(dimensione, colore, quantita) {
+                const attuale = this.magazzino["cavi_singoli"][dimensione][colore];
+                if (attuale + quantita < 0) {
+                    scriviLog(`❌ Errore: Materiale insufficiente per ${dimensione} ${colore}. Disponibili: ${attuale}`, true);
+                    return false;
+                }
+                this.magazzino["cavi_singoli"][dimensione][colore] += quantita;
+                scriviLog(`✅ ${quantita > 0 ? 'Caricati' : 'Prelevati'} ${Math.abs(quantita)} pz di cavo ${dimensione} (${colore}).`);
+                return true;
+            }
+
+            aggiornaBobina(modello, metri) {
+                const attuale = this.magazzino["bobine"][modello];
+                if (attuale + metri < 0) {
+                    scriviLog(`❌ Errore: Metri insufficienti per bobina ${modello}. Disponibili: ${attuale}m`, true);
+                    return false;
+                }
+                this.magazzino["bobine"][modello] += metri;
+                scriviLog(`✅ ${metri > 0 ? 'Caricati' : 'Prelevati'} ${Math.abs(metri)}m di bobina ${modello}.`);
+                return true;
+            }
+
+            aggiornaFibra(tipo, metri) {
+                const attuale = this.magazzino["fibra_ottica"][tipo];
+                if (attuale + metri < 0) {
+                    scriviLog(`❌ Errore: Metri insufficienti per fibra ${tipo}. Disponibili: ${attuale}m`, true);
+                    return false;
+                }
+                this.magazzino["fibra_ottica"][tipo] += metri;
+                scriviLog(`✅ ${metri > 0 ? 'Caricati' : 'Prelevati'} ${Math.abs(metri)}m di fibra ${tipo}.`);
+                return true;
+            }
+        }
+
+        // Istanza globale del magazzino
+        const inventario = new InventarioMagazzino();
+
+        // --- FUNZIONI DI INTERFACCIA GRAFICA (DOM) ---
+
+        function renderizzaInterfaccia() {
+            // Render Cavi Singoli
+            const containerCavi = document.getElementById('container-cavi');
+            containerCavi.innerHTML = '';
+            for (const [dim, colori] of Object.entries(inventario.magazzino.cavi_singoli)) {
+                let htmlColori = `<div class="font-medium text-gray-700">${dim}</div><div class="grid grid-cols-2 gap-2 text-xs mb-3">`;
+                for (const [colore, qta] of Object.entries(colori)) {
+                    htmlColori += `<div class="bg-gray-50 p-1.5 rounded border flex justify-between">
+                        <span class="capitalize font-semibold text-gray-500">${colore.replace('_', '/')}</span>
+                        <span class="font-bold text-gray-800">${qta}</span>
+                    </div>`;
+                }
+                htmlColori += `</div>`;
+                containerCavi.innerHTML += htmlColori;
+            }
+
+            // Render Bobine
+            const containerBobine = document.getElementById('container-bobine');
+            containerBobine.innerHTML = '';
+            for (const [mod, metri] of Object.entries(inventario.magazzino.bobine)) {
+                containerBobine.innerHTML += `<div class="flex justify-between bg-gray-50 p-2.5 rounded border">
+                    <span class="font-medium text-gray-700">${mod}</span>
+                    <span class="font-bold text-green-700">${metri} m</span>
+                </div>`;
+            }
+
+            // Render Fibra
+            const containerFibra = document.getElementById('container-fibra');
+            containerFibra.innerHTML = '';
+            for (const [tipo, metri] of Object.entries(inventario.magazzino.fibra_ottica)) {
+                containerFibra.innerHTML += `<div class="flex justify-between bg-gray-50 p-2.5 rounded border">
+                    <span class="font-medium capitalize text-gray-700">${tipo}</span>
+                    <span class="font-bold text-purple-700">${metri} m</span>
+                </div>`;
+            }
+        }
+
+        function gestisciCambioCategoria() {
+            const categoria = document.getElementById('select-categoria').value;
+            const selectArticolo = document.getElementById('select-articolo');
+            const coloreWrapper = document.getElementById('colore-wrapper');
+            
+            selectArticolo.innerHTML = '';
+
+            if (categoria === 'cavi') {
+                coloreWrapper.style.display = 'block';
+                Object.keys(inventario.magazzino.cavi_singoli).forEach(dim => {
+                    selectArticolo.innerHTML += `<option value="${dim}">${dim}</option>`;
+                });
+            } else if (categoria === 'bobine') {
+                coloreWrapper.style.display = 'none';
+                Object.keys(inventario.magazzino.bobine).forEach(mod => {
+                    selectArticolo.innerHTML += `<option value="${mod}">${mod}</option>`;
+                });
+            } else {
+                coloreWrapper.style.display = 'none';
+                Object.keys(inventario.magazzino.fibra_ottica).forEach(tipo => {
+                    selectArticolo.innerHTML += `<option value="${tipo}">${tipo.toUpperCase()}</option>`;
+                });
+            }
+        }
+
+        function eseguiMovimento(isCarico) {
+            const categoria = document.getElementById('select-categoria').value;
+            const articolo = document.getElementById('select-articolo').value;
+            let quantita = parseInt(document.getElementById('input-quantita').value);
+
+            if (isNaN(quantita) || quantita === 0) {
+                scriviLog("⚠️ Inserisci una quantità valida diversa da 0.", true);
+                return;
+            }
+
+            // Se l'utente clicca su "Preleva", forziamo il numero ad essere negativo
+            if (!isCarico && quantita > 0) quantita = -quantita;
+            // Se clicca su "Carica" ma ha inserito un numero negativo, lo rendiamo positivo
+            if (isCarico && quantita < 0) quantita = Math.abs(quantita);
+
+            let successo = false;
+
+            if (categoria === 'cavi') {
+                const colore = document.getElementById('select-colore').value;
+                successo = inventario.aggiornaCavoSingolo(articolo, colore, quantita);
+            } else if (categoria === 'bobine') {
+                successo = inventario.aggiornaBobina(articolo, quantita);
+            } else if (categoria === 'fibra') {
+                successo = inventario.aggiornaFibra(articolo, quantita);
+            }
+
+            if (successo) {
+                document.getElementById('input-quantita').value = ''; // Resetta input
+                renderizzaInterfaccia();
+            }
+        }
+
+        function scriviLog(messaggio, isError = false) {
+            const logTerminal = document.getElementById('log-terminale');
+            const coloreTesto = isError ? 'text-red-400' : 'text-green-400';
+            const timestamp = new Date().toLocaleTimeString();
+            logTerminal.innerHTML += `<p class="${coloreTesto}">[${timestamp}] ${messaggio}</p>`;
+            logTerminal.parentElement.scrollTop = logTerminal.parentElement.scrollHeight; // Auto-scroll in basso
+        }
+
+        // Avvio iniziale dell'applicazione
+        gestisciCambioCategoria();
+        renderizzaInterfaccia();
+    </script>
+</body>
+</html>

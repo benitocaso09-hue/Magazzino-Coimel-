@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione Magazzino - Inizializzazione Zeri</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 font-sans p-6">
+
+    <!-- ========================================== -->
+    <!-- SCHERMATA DI LOGIN                         -->
+    <!-- ========================================== -->
+    <div id="sezione-login" class="max-w-md mx-auto mt-20 bg-white p-8 rounded-lg shadow-md">
+        <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">🔑 Accesso Magazzino</h2>
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-600 mb-1">Username</label>
+                <input type="text" id="login-username" class="w-full p-2 border rounded-md bg-gray-50" placeholder="Benito_caso">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-600 mb-1">Password</label>
+                <input type="password" id="login-password" class="w-full p-2 border rounded-md bg-gray-50" placeholder="password123">
+            </div>
+            <div id="errore-login" class="text-red-500 text-sm hidden">❌ Credenziali non valide!</div>
+            <button onclick="eseguiLogin()" class="w-full bg-blue-600 text-white p-2 rounded-md hover:bg-blue-700 font-medium transition">Accedi</button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- APPLICAZIONE PRINCIPALE                     -->
+    <!-- ========================================== -->
+    <div id="app-magazzino" class="max-w-6xl mx-auto hidden">
+        <header class="mb-8 flex justify-between items-center bg-white p-4 rounded-lg shadow-sm">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">📦 Inventario Magazzino</h1>
+                <p class="text-sm text-gray-500">Utente connesso: <span id="nome-utente" class="font-semibold text-gray-700"></span></p>
+            </div>
+            <button onclick="eseguiLogout()" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-300 transition font-medium text-sm">🚪 Disconnetti</button>
+        </header>
+
+        <!-- Pulsante di Emergenza Reset Hardware (Utile se si sporca la memoria) -->
+        <div class="mb-4 text-right">
+            <button onclick="forzaResetTotale()" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1 rounded transition border border-amber-300">⚠️ Resetta a zero tutto il database</button>
+        </div>
+
+        <!-- Griglia Principale: Stato Magazzino -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- Cavi Singoli -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4 text-blue-600 border-b pb-2">⚡ Cavi Singoli (Pz)</h2>
+                <div id="container-cavi" class="space-y-4"></div>
+            </div>
+
+            <!-- Bobine Elettriche -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4 text-green-600 border-b pb-2">🌀 Bobine a Terra</h2>
+                <div id="container-bobine" class="space-y-4"></div>
+            </div>
+
+            <!-- Fibra Ottica -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4 text-purple-600 border-b pb-2">🌐 Bobine Fibra Ottica</h2>
+                <div id="container-fibra" class="space-y-4"></div>
+            </div>
+        </div>
+
+        <!-- Sezione Operazioni -->
+        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">🔄 Registra Movimento</h2>
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Categoria</label>
+                    <select id="select-categoria" class="w-full p-2 border rounded-md bg-gray-50" onchange="gestisciCambioCategoria()">
+                        <option value="cavi">Cavi Singoli</option>
+                        <option value="bobine">Bobine</option>
+                        <option value="fibra">Fibra Ottica</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Articolo / Misura</label>
+                    <select id="select-articolo" class="w-full p-2 border rounded-md bg-gray-50"></select>
+                </div>
+                <div id="colore-wrapper">
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Colore</label>
+                    <select id="select-colore" class="w-full p-2 border rounded-md bg-gray-50">
+                        <option value="blu">Blu</option>
+                        <option value="nero">Nero</option>
+                        <option value="marrone">Marrone</option>
+                        <option value="giallo_verde">Giallo/Verde</option>
+                    </select>
+                </div>
+                <div>
+                    <label id="label-quantita" class="block text-sm font-medium text-gray-600 mb-1">Quantità (Metri)</label>
+                    <input type="number" id="input-quantita" class="w-full p-2 border rounded-md bg-gray-50" placeholder="Es. 50">
+                </div>
+                <div id="pezzi-bobina-wrapper" class="hidden">
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Cambio Bobine (N° pezzi)</label>
+                    <input type="number" id="input-pezzi-bobina" class="w-full p-2 border rounded-md bg-gray-50" placeholder="Es. 1">
+                </div>
+            </div>
+            <div class="mt-4 flex gap-4">
+                <button onclick="eseguiMovimento(true)" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition font-medium select-none">📥 Carica Materiale</button>
+                <button onclick="eseguiMovimento(false)" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition font-medium select-none">📤 Preleva Materiale</button>
+            </div>
+        </div>
+
+        <!-- Terminale Log -->
+        <div class="bg-gray-900 text-green-400 p-4 rounded-lg shadow-inner font-mono text-sm h-40 overflow-y-auto">
+            <p class="text-gray-500">// Registro attività di magazzino</p>
+            <div id="log-terminale"></div>
+        </div>
+    </div>
+
+    <!-- LOGICA IN JAVASCRIPT -->
+    <script>
+        // Struttura iniziale configurata rigidamente con zeri ovunque
+        const DATI_INIZIALI = {
+            "cavi_singoli": {
+                "1.5mm": { blu: 0, nero: 0, marrone: 0, giallo_verde: 0 },
+                "2.5mm": { blu: 0, nero: 0, marrone: 0, giallo_verde: 0 },
+                "4.0mm": { blu: 0, nero: 0, marrone: 0, giallo_verde: 0 },
+                "6.0mm": { blu: 0, nero: 0, marrone: 0, giallo_verde: 0 },
+            },
+            "bobine": { 
+                "3G1.5": { metri_totali: 0, pezzi: 0 },
+                "3G2.5": { metri_totali: 0, pezzi: 0 }, 
+                "3G4":   { metri_totali: 0, pezzi: 0 }
+            },
+            "fibra_ottica": { 
+                "monomodale": { metri_totali: 0, pezzi: 0 }, 
+                "multimodale": { metri_totali: 0, pezzi: 0 } 
+            }
+        };
+
+        class InventarioMagazzino {
+            constructor() {
+                let datiSalvati = localStorage.getItem('magazzino_dati');
+                
+                if (datiSalvati) {
+                    try {
+                        const parsed = JSON.parse(datiSalvati);
+                        // Controllo di sicurezza: se la vecchia struttura delle bobine non ha le proprietà corrette, resetta tutto a zero
+                        if (!parsed.bobine || !parsed.bobine["3G1.5"] || typeof parsed.bobine["3G1.5"].metri_totali === 'undefined' || typeof parsed.fibra_ottica["monomodale"].metri_totali === 'undefined') {
+                            console.log("Vecchia struttura dati rilevata. Resetto tutto a zero per conformità.");
+                            this.magazzino = DATI_INIZIALI;
+                            this.salvaNelDatabase();
+                        } else {
+                            this.magazzino = parsed;
+                        }
+                    } catch (e) {
+                        this.magazzino = DATI_INIZIALI;
+                        this.salvaNelDatabase();
+                    }
+                } else {
+                    this.magazzino = DATI_INIZIALI;
+                    this.salvaNelDatabase();
+                }
+            }
+
+            salvaNelDatabase() {
+                localStorage.setItem('magazzino_dati', JSON.stringify(this.magazzino));
+            }
+
+            aggiornaCavoSingolo(dimensione, colore, quantita) {
+                const attuale = this.magazzino["cavi_singoli"][dimensione][colore];
+                if (attuale + quantita < 0) {
+                    scriviLog(`❌ Errore: Materiale insufficiente per ${dimensione} ${colore}. Disponibili: ${attuale}`, true);
+                    return false;
+                }
+                this.magazzino["cavi_singoli"][dimensione][colore] += quantita;
+                this.salvaNelDatabase();
+                scriviLog(`✅ ${quantita > 0 ? 'Caricati' : 'Prelevati'} ${Math.abs(quantita)} pz di cavo ${dimensione} (${colore}).`);
+                return true;
+            }
+
+            aggiornaBobina(modello, metri, pezzi) {
+                const attualeMetri = this.magazzino["bobine"][modello].metri_totali;
+                const attualePezzi = this.magazzino["bobine"][modello].pezzi;
+
+                if (attualeMetri + metri < 0) {
+                    scriviLog(`❌ Errore: Metri insufficienti per bobina ${modello}. Disponibili: ${attualeMetri}m`, true);
+                    return false;
+                }
+                if (attualePezzi + pezzi < 0) {
+                    scriviLog(`❌ Errore: Numero bobine insufficiente a terra per ${modello}. Disponibili: ${attualePezzi} pz`, true);
+                    return false;
+                }
+
+                this.magazzino["bobine"][modello].metri_totali += metri;
+                this.magazzino["bobine"][modello].pezzi += pezzi;
+                this.salvaNelDatabase();
+
+                let logMsg = `✅ Aggiornata bobina ${modello}:`;
+                if (metri !== 0) logMsg += ` ${metri > 0 ? '+' : ''}${metri} metri;`;
+                if (pezzi !== 0) logMsg += ` ${pezzi > 0 ? '+' : ''}${pezzi} pz a terra;`;
+                scriviLog(logMsg);
+                return true;
+            }
+
+            aggiornaFibra(tipo, metri, pezzi) {
+                const attualeMetri = this.magazzino["fibra_ottica"][tipo].metri_totali;
+                const attualePezzi = this.magazzino["fibra_ottica"][tipo].pezzi;
+
+                if (attualeMetri + metri < 0) {
+                    scriviLog(`❌ Errore: Metri insufficienti per fibra ${tipo}. Disponibili: ${attualeMetri}m`, true);
+                    return false;
+                }
+                if (attualePezzi + pezzi < 0) {
+                    scriviLog(`❌ Errore: Numero bobine fibra insufficiente per ${tipo}. Disponibili: ${attualePezzi} pz`, true);
+                    return false;
+                }
+
+                this.magazzino["fibra_ottica"][tipo].metri_totali += metri;
+                this.magazzino["fibra_ottica"][tipo].pezzi += pezzi;
+                this.salvaNelDatabase();
+
+                let logMsg = `✅ Aggiornata bobina fibra ${tipo.toUpperCase()}:`;
+                if (metri !== 0) logMsg += ` ${metri > 0 ? '+' : ''}${metri} metri;`;
+                if (pezzi !== 0) logMsg += ` ${pezzi > 0 ? '+' : ''}${pezzi} pz a terra;`;
+                scriviLog(logMsg);
+                return true;
+            }
+        }
+
+        const inventario = new InventarioMagazzino();
+
+        // ==========================================
+        // GESTIONE AUTENTICAZIONE (LOGIN)
+        // ==========================================
+        const UTENTE_VALIDO = { username: "Benito_caso", password: "password123" };
+
+        function controllaSessione() {
+            const utenteLoggato = sessionStorage.getItem('utente_sessione');
+            if (utenteLoggato) {
+                document.getElementById('sezione-login').classList.add('hidden');
+                document.getElementById('app-magazzino').classList.remove('hidden');
+                document.getElementById('nome-utente').innerText = utenteLoggato;
+                renderizzaInterfaccia();
+            } else {
+                document.getElementById('sezione-login').classList.remove('hidden');
+                document.getElementById('app-magazzino').classList.add('hidden');
+            }
+        }
+
+        function eseguiLogin() {
+            const userIn = document.getElementById('login-username').value;
+            const passIn = document.getElementById('login-password').value;
+            const erroreDiv = document.getElementById('errore-login');
+
+            if (userIn === UTENTE_VALIDO.username && passIn === UTENTE_VALIDO.password) {
+                erroreDiv.classList.add('hidden');
+                sessionStorage.setItem('utente_sessione', userIn);
+                controllaSessione();
+            } else {
+                erroreDiv.classList.remove('hidden');
+            }
+        }
+
+        function eseguiLogout() {
+            sessionStorage.removeItem('utente_sessione');
+            controllaSessione();
+        }
+
+        function forzaResetTotale() {
+            if (confirm("Vuoi azzerare completamente il magazzino riportando metri e pezzi a 0?")) {
+                localStorage.removeItem('magazzino_dati');
+                location.reload();
+            }
+        }
+
+        // ==========================================
+        // INTERFACCIA E LOGICA DI RENDERING
+        // ==========================================
+        function renderizzaInterfaccia() {
+            // Cavi Singoli
+            const containerCavi = document.getElementById('container-cavi');
+            containerCavi.innerHTML = '';
+            for (const [dim, colori] of Object.entries(inventario.magazzino.cavi_singoli)) {
+                let htmlColori = `<div class="font-medium text-gray-700">${dim}</div><div class="grid grid-cols-2 gap-2 text-xs mb-3">`;
+                for (const [colore, qta] of Object.entries(colori)) {
+                    htmlColori += `<div class="bg-gray-50 p-1.5 rounded border flex justify-between">
+                        <span class="capitalize font-semibold text-gray-500">${colore.replace('_', '/')}</span>
+                        <span class="font-bold text-gray-800">${qta}</span>
+                    </div>`;
+                }
+                htmlColori += `</div>`;
+                containerCavi.innerHTML += htmlColori;
+            }
+
+            // Bobine Elettriche
+            const containerBobine = document.getElementById('container-bobine');
+            containerBobine.innerHTML = '';
+            for (const [mod, dati] of Object.entries(inventario.magazzino.bobine)) {
+                containerBobine.innerHTML += `<div class="bg-gray-50 p-3 rounded border">
+                    <div class="font-bold text-gray-700 mb-1">${mod}</div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">Metri totali:</span>
+                        <span class="font-bold text-green-700">${dati.metri_totali} m</span>
+                    </div>
+                    <div class="flex justify-between text-sm mt-1">
+                        <span class="text-gray-500">Bobine a terra:</span>
+                        <span class="font-bold text-blue-700">${dati.pezzi} pz</span>
+                    </div>
+                </div>`;
+            }
+
+            // Fibra Ottica
+            const containerFibra = document.getElementById('container-fibra');
+            containerFibra.innerHTML = '';
+            for (const [tipo, dati] of Object.entries(inventario.magazzino.fibra_ottica)) {
+                containerFibra.innerHTML += `<div class="bg-gray-50 p-3 rounded border">
+                    <div class="font-bold text-gray-700 mb-1 capitalize">${tipo}</div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">Metri totali:</span>
+                        <span class="font-bold text-purple-700">${dati.metri_totali} m</span>
+                    </div>
+                    <div class="flex justify-between text-sm mt-1">
+                        <span class="text-gray-500">Bobine a terra:</span>
+                        <span class="font-bold text-blue-700">${dati.pezzi} pz</span>
+                    </div>
+                </div>`;
+            }
+        }
+
+        function gestisciCambioCategoria() {
+            const categoria = document.getElementById('select-categoria').value;
+            const selectArticolo = document.getElementById('select-articolo');
+            const coloreWrapper = document.getElementById('colore-wrapper');
+            const pezziBobinaWrapper = document.getElementById('pezzi-bobina-wrapper');
+            const labelQuantita = document.getElementById('label-quantita');
+            
+            selectArticolo.innerHTML = '';
+            coloreWrapper.style.display = 'none';
+            pezziBobinaWrapper.classList.add('hidden');
+
+            if (categoria === 'cavi') {
+                coloreWrapper.style.display = 'block';
+                labelQuantita.innerText = "Quantità (Pezzi)";
+                Object.keys(inventario.magazzino.cavi_singoli).forEach(dim => {
+                    selectArticolo.innerHTML += `<option value="${dim}">${dim}</option>`;
+                });
+            } else if (categoria === 'bobine') {
+                pezziBobinaWrapper.classList.remove('hidden');
+                labelQuantita.innerText = "Metri (+ o -)";
+                Object.keys(inventario.magazzino.bobine).forEach(mod => {
+                    selectArticolo.innerHTML += `<option value="${mod}">${mod}</option>`;
+                });
+            } else if (categoria === 'fibra') {
+                pezziBobinaWrapper.classList.remove('hidden');
+                labelQuantita.innerText = "Metri (+ o -)";
+                Object.keys(inventario.magazzino.fibra_ottica).forEach(tipo => {
+                    selectArticolo.innerHTML += `<option value="${tipo}">${tipo.toUpperCase()}</option>`;
+                });
+            }
+        }
+
+        function eseguiMovimento(isCarico) {
+            const categoria = document.getElementById('select-categoria').value;
+            const articolo = document.getElementById('select-articolo').value;
+            
+            let quantita = parseInt(document.getElementById('input-quantita').value) || 0;
+            let pezziBobina = parseInt(document.getElementById('input-pezzi-bobina').value) || 0;
+
+            if (quantita === 0 && pezziBobina === 0) {
+                scriviLog("⚠️ Inserisci almeno un valore valido di metri o pezzi.", true);
+                return;
+            }
+
+            if (!isCarico) {
+                if (quantita > 0) quantita = -quantita;
+                if (pezziBobina > 0) pezziBobina = -pezziBobina;
+            } else {
+                if (quantita < 0) quantita = Math.abs(quantita);
+                if (pezziBobina < 0) pezziBobina = Math.abs(pezziBobina);
+            }
+
+            let successo = false;
+            if (categoria === 'cavi') {
+                const colore = document.getElementById('select-colore').value;
+                successo = inventario.aggiornaCavoSingolo(articolo, colore, quantita);
+            } else if (categoria === 'bobine') {
+                successo = inventario.aggiornaBobina(articolo, quantita, pezziBobina);
+            } else if (categoria === 'fibra') {
+                successo = inventario.aggiornaFibra(articolo, quantita, pezziBobina);
+            }
+
+            if (successo) {
+                document.getElementById('input-quantita').value = '';
+                document.getElementById('input-pezzi-bobina').value = '';
+                renderizzaInterfaccia();
+            }
+        }
+
+        function scriviLog(messaggio, isError = false) {
+            const logTerminal = document.getElementById('log-terminale');
+            const coloreTesto = isError ? 'text-red-400' : 'text-green-400';
+            const timestamp = new Date().toLocaleTimeString();
+            logTerminal.innerHTML += `<p class="${coloreTesto}">[${timestamp}] ${messaggio}</p>`;
+            logTerminal.parentElement.scrollTop = logTerminal.parentElement.scrollHeight;
+        }
+
+        gestisciCambioCategoria();
+        controllaSessione();
+    </script>
+</body>
+</html>
